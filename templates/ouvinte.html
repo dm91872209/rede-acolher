@@ -1,0 +1,107 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quero ser ouvinte | Rede Acolhe</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+<header class="topo">
+    <a href="/" class="logo">
+        <span class="logo-icone">♥</span>
+        REDE <strong>ACOLHE</strong>
+    </a>
+    <a href="/" class="voltar">← Voltar ao início</a>
+</header>
+
+<main class="pagina-escolha">
+
+    <section class="escolha-card">
+
+        <span class="etiqueta">ÁREA DO OUVINTE</span>
+
+        <div class="icone-grande">♡</div>
+
+        <h1>Sua escuta pode fazer a diferença.</h1>
+
+        <p>
+            Ofereça atenção, respeito e empatia.
+            Às vezes, ter alguém disposto a ouvir
+            já representa um grande apoio.
+        </p>
+
+        <div class="informacao">
+            <span>✓</span>
+            Escute sem julgar
+        </div>
+
+        <div class="informacao">
+            <span>✓</span>
+            Respeite o tempo de cada pessoa
+        </div>
+
+        <div class="informacao">
+            <span>✓</span>
+            Mantenha o respeito e a privacidade
+        </div>
+
+        <button id="entrar" class="botao botao-vermelho botao-largo">
+            Quero oferecer acolhimento →
+        </button>
+
+        <p id="erro" class="mensagem-erro"></p>
+
+        <p class="nota">
+            Você entrará em uma sala de espera.
+            Quando um estudante estiver disponível,
+            a conversa será liberada automaticamente.
+        </p>
+
+    </section>
+
+</main>
+
+<script>
+const botao = document.getElementById("entrar");
+const erro = document.getElementById("erro");
+
+botao.addEventListener("click", async () => {
+    botao.disabled = true;
+    botao.textContent = "Entrando...";
+    erro.textContent = "";
+
+    try {
+        const resposta = await fetch("/api/entrar", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                tipo: "ouvinte"
+            })
+        });
+
+        const dados = await resposta.json();
+        sessionStorage.setItem("rede_acolhe_id", dados.usuario_id);
+        sessionStorage.setItem("rede_acolhe_tipo", dados.tipo);
+
+        if (!resposta.ok) {
+            throw new Error(dados.erro || "Não foi possível entrar.");
+        }
+
+        window.location.href = "/conversa";
+
+    } catch (error) {
+        erro.textContent = error.message;
+        botao.disabled = false;
+        botao.textContent = "Quero oferecer acolhimento →";
+    }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,106 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quero conversar | Rede Acolhe</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+<header class="topo">
+    <a href="/" class="logo">
+        <span class="logo-icone">♥</span>
+        REDE <strong>ACOLHE</strong>
+    </a>
+    <a href="/" class="voltar">← Voltar ao início</a>
+</header>
+
+<main class="pagina-escolha">
+
+    <section class="escolha-card">
+
+        <span class="etiqueta">ÁREA DO ESTUDANTE</span>
+
+        <div class="icone-grande">♡</div>
+
+        <h1>Você pode falar no seu tempo.</h1>
+
+        <p>
+            Estamos aqui para proporcionar um espaço
+            de escuta, respeito e acolhimento.
+            Você não precisa compartilhar seus dados pessoais.
+        </p>
+
+        <div class="informacao">
+            <span>✓</span>
+            Participação anônima
+        </div>
+
+        <div class="informacao">
+            <span>✓</span>
+            Conversa com alguém disponível
+        </div>
+
+        <div class="informacao">
+            <span>✓</span>
+            Ambiente com moderação
+        </div>
+
+        <button id="entrar" class="botao botao-vermelho botao-largo">
+            Encontrar alguém para conversar →
+        </button>
+
+        <p id="erro" class="mensagem-erro"></p>
+
+        <p class="nota">
+            Ao continuar, você entrará em uma sala de espera.
+            A conversa só começará quando um ouvinte estiver disponível.
+        </p>
+
+    </section>
+
+</main>
+
+<script>
+const botao = document.getElementById("entrar");
+const erro = document.getElementById("erro");
+
+botao.addEventListener("click", async () => {
+    botao.disabled = true;
+    botao.textContent = "Entrando...";
+    erro.textContent = "";
+
+    try {
+        const resposta = await fetch("/api/entrar", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                tipo: "estudante"
+            })
+        });
+
+        const dados = await resposta.json();
+        sessionStorage.setItem("rede_acolhe_id", dados.usuario_id);
+        sessionStorage.setItem("rede_acolhe_tipo", dados.tipo);
+
+        if (!resposta.ok) {
+            throw new Error(dados.erro || "Não foi possível entrar.");
+        }
+
+        window.location.href = "/conversa";
+
+    } catch (error) {
+        erro.textContent = error.message;
+        botao.disabled = false;
+        botao.textContent = "Encontrar alguém para conversar →";
+    }
+});
+</script>
+
+</body>
+</html>

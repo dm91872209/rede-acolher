@@ -1,0 +1,316 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sala de acolhimento | Rede Acolhe</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+<header class="topo">
+    <a href="/" class="logo">
+        <span class="logo-icone">♥</span>
+        REDE <strong>ACOLHE</strong>
+    </a>
+
+    <span class="status-site">
+        <span class="ponto"></span>
+        Ambiente protegido
+    </span>
+</header>
+
+<main class="sala-container">
+    <section class="sala-card">
+
+        <div class="sala-topo">
+            <div>
+                <span class="etiqueta">SALA DE ACOLHIMENTO</span>
+                <h1>Um espaço para conversar.</h1>
+            </div>
+            <span class="selo-anonimo">● Anônimo</span>
+        </div>
+
+        <div id="espera" class="espera">
+            <div class="carregamento">
+                <div class="circulo-carregamento"></div>
+                <span>♥</span>
+            </div>
+
+            <h2 id="titulo-espera">Procurando alguém disponível...</h2>
+
+            <p id="texto-espera">
+                Estamos buscando uma pessoa para conectar você.
+                Assim que ela estiver disponível, a conversa começará automaticamente.
+            </p>
+
+            <div class="espera-status">
+                <span class="ponto"></span>
+                Aguardando conexão
+            </div>
+        </div>
+
+        <div id="chat" class="chat" hidden>
+            <div class="chat-status">
+                <span class="ponto"></span>
+                Pessoa conectada
+            </div>
+
+            <div class="mensagens" id="mensagens">
+                <div class="mensagem-sistema">
+                    Conexão estabelecida! Você já pode conversar.
+                    Lembre-se de manter o respeito.
+                </div>
+            </div>
+
+            <div id="aviso-risco" class="aviso-risco" hidden>
+                Você não precisa enfrentar um momento difícil sozinho.
+                Procure um adulto de confiança. O CVV oferece apoio
+                gratuito pelo telefone 188 e pelo site cvv.org.br.
+            </div>
+
+            <form id="form-mensagem" class="form-mensagem">
+                <input
+                    type="text"
+                    id="campo-mensagem"
+                    placeholder="Escreva sua mensagem..."
+                    maxlength="1000"
+                    autocomplete="off"
+                    required
+                >
+
+                <button type="submit" id="enviar">Enviar →</button>
+            </form>
+        </div>
+
+        <div class="rodape-sala">
+            <p>
+                Não compartilhe informações pessoais.
+                Este projeto não substitui atendimento profissional.
+            </p>
+
+            <button id="encerrar" class="botao-encerrar">
+                Encerrar participação
+            </button>
+        </div>
+
+        <p id="erro-chat" class="mensagem-erro"></p>
+
+    </section>
+</main>
+
+<script>
+const usuarioId = sessionStorage.getItem("rede_acolhe_id");
+const tipoUsuario = sessionStorage.getItem("rede_acolhe_tipo");
+
+const espera = document.getElementById("espera");
+const chat = document.getElementById("chat");
+const mensagens = document.getElementById("mensagens");
+const formulario = document.getElementById("form-mensagem");
+const campo = document.getElementById("campo-mensagem");
+const erroChat = document.getElementById("erro-chat");
+const avisoRisco = document.getElementById("aviso-risco");
+
+let conectado = false;
+let encerrado = false;
+let ultimaQuantidade = -1;
+let carregandoMensagens = false;
+
+if (!usuarioId || !tipoUsuario) {
+    window.location.href = "/";
+}
+
+function cabecalhos() {
+    return {
+        "Content-Type": "application/json",
+        "X-Usuario-ID": usuarioId,
+        "X-Tipo": tipoUsuario
+    };
+}
+
+function adicionarMensagem(remetente, texto, data) {
+    const caixa = document.createElement("div");
+
+    if (remetente === "sistema") {
+        caixa.className = "mensagem-sistema";
+        caixa.textContent = texto;
+    } else {
+        const minhaMensagem = remetente === tipoUsuario;
+
+        caixa.className = minhaMensagem
+            ? "mensagem-item mensagem-minha"
+            : "mensagem-item mensagem-outra";
+
+        const autor = document.createElement("strong");
+        autor.textContent = remetente === "estudante"
+            ? "Estudante"
+            : "Ouvinte";
+
+        const conteudo = document.createElement("p");
+        conteudo.textContent = texto;
+
+        const horario = document.createElement("small");
+        horario.textContent = data || "";
+
+        caixa.appendChild(autor);
+        caixa.appendChild(conteudo);
+        caixa.appendChild(horario);
+    }
+
+    mensagens.appendChild(caixa);
+    mensagens.scrollTop = mensagens.scrollHeight;
+}
+
+async function verificarStatus() {
+    if (encerrado || !usuarioId) return;
+
+    try {
+        const resposta = await fetch("/api/status", {
+            headers: cabecalhos()
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(dados.erro || "Não foi possível verificar a conexão.");
+        }
+
+        if (dados.conectado) {
+            if (!conectado) {
+                conectado = true;
+                espera.hidden = true;
+                chat.hidden = false;
+
+                mensagens.innerHTML = "";
+                adicionarMensagem(
+                    "sistema",
+                    "Conexão estabelecida! Você já pode conversar. Lembre-se de manter o respeito."
+                );
+
+                ultimaQuantidade = 0;
+            }
+
+            await carregarMensagens();
+        } else if (conectado) {
+            conectado = false;
+            chat.hidden = true;
+            espera.hidden = false;
+
+            document.getElementById("titulo-espera").textContent =
+                "A conexão foi encerrada.";
+
+            document.getElementById("texto-espera").textContent =
+                "A outra pessoa encerrou a conversa.";
+        }
+
+    } catch (error) {
+        erroChat.textContent = error.message;
+    }
+}
+
+async function carregarMensagens() {
+    if (!conectado || encerrado || carregandoMensagens) return;
+
+    carregandoMensagens = true;
+
+    try {
+        const resposta = await fetch("/api/mensagens", {
+            headers: cabecalhos()
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) return;
+
+        if (dados.mensagens.length !== ultimaQuantidade) {
+            mensagens.innerHTML = "";
+
+            adicionarMensagem(
+                "sistema",
+                "Conexão estabelecida! Você já pode conversar."
+            );
+
+            dados.mensagens.forEach(item => {
+                adicionarMensagem(
+                    item.remetente,
+                    item.mensagem,
+                    item.data
+                );
+            });
+
+            ultimaQuantidade = dados.mensagens.length;
+        }
+
+    } catch (error) {
+        console.error("Erro ao carregar mensagens:", error);
+    } finally {
+        carregandoMensagens = false;
+    }
+}
+
+formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+
+    const mensagem = campo.value.trim();
+
+    if (!mensagem || !conectado || encerrado) return;
+
+    const botao = document.getElementById("enviar");
+    botao.disabled = true;
+    erroChat.textContent = "";
+
+    try {
+        const resposta = await fetch("/api/mensagens", {
+            method: "POST",
+            headers: cabecalhos(),
+            body: JSON.stringify({ mensagem })
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(dados.erro || "Não foi possível enviar a mensagem.");
+        }
+
+        if (dados.risco) {
+            avisoRisco.hidden = false;
+        }
+
+        campo.value = "";
+        await carregarMensagens();
+
+    } catch (error) {
+        erroChat.textContent = error.message;
+    } finally {
+        botao.disabled = false;
+        campo.focus();
+    }
+});
+
+document.getElementById("encerrar").addEventListener("click", async () => {
+    if (!confirm("Deseja realmente encerrar sua participação?")) return;
+
+    encerrado = true;
+
+    try {
+        await fetch("/api/encerrar", {
+            method: "POST",
+            headers: cabecalhos()
+        });
+    } finally {
+        sessionStorage.removeItem("rede_acolhe_id");
+        sessionStorage.removeItem("rede_acolhe_tipo");
+        window.location.href = "/";
+    }
+});
+
+verificarStatus();
+
+setInterval(verificarStatus, 2000);
+setInterval(carregarMensagens, 2000);
+</script>
+
+</body>
+</html>
