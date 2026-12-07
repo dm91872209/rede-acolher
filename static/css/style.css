@@ -894,3 +894,6 @@ footer p {
     align-self: flex-start;
     background: #ffffff;
 }
+[hidden] {
+    display: none !important;
+}

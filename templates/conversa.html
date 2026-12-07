@@ -6,6 +6,68 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sala de acolhimento | Rede Acolhe</title>
     <link rel="stylesheet" href="/static/css/style.css">
+
+    <style>
+        .avaliacao-container {
+            text-align: center;
+            padding: 35px 20px;
+        }
+
+        .avaliacao-container h2 {
+            margin-bottom: 10px;
+        }
+
+        .avaliacao-container > p {
+            margin-bottom: 25px;
+            color: #777;
+        }
+
+        .opcoes-avaliacao {
+            display: grid;
+            gap: 12px;
+            max-width: 380px;
+            margin: 0 auto 25px;
+        }
+
+        .opcao-avaliacao {
+            padding: 16px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            background: white;
+            cursor: pointer;
+            font-size: 16px;
+            transition: .2s;
+        }
+
+        .opcao-avaliacao:hover {
+            border-color: #b52b38;
+        }
+
+        .opcao-avaliacao.selecionada {
+            border: 2px solid #b52b38;
+            background: #fff1f2;
+        }
+
+        .botao-avaliar {
+            padding: 14px 30px;
+            border: none;
+            border-radius: 10px;
+            background: #b52b38;
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .botao-avaliar:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        #mensagem-avaliacao {
+            margin-top: 15px;
+        }
+    </style>
 </head>
 
 <body>
@@ -30,16 +92,20 @@
                 <span class="etiqueta">SALA DE ACOLHIMENTO</span>
                 <h1>Um espaço para conversar.</h1>
             </div>
+
             <span class="selo-anonimo">● Anônimo</span>
         </div>
 
+        <!-- TELA DE ESPERA -->
         <div id="espera" class="espera">
             <div class="carregamento">
                 <div class="circulo-carregamento"></div>
                 <span>♥</span>
             </div>
 
-            <h2 id="titulo-espera">Procurando alguém disponível...</h2>
+            <h2 id="titulo-espera">
+                Procurando alguém disponível...
+            </h2>
 
             <p id="texto-espera">
                 Estamos buscando uma pessoa para conectar você.
@@ -52,24 +118,17 @@
             </div>
         </div>
 
+        <!-- CHAT -->
         <div id="chat" class="chat" hidden>
+
             <div class="chat-status">
                 <span class="ponto"></span>
                 Pessoa conectada
             </div>
 
-            <div class="mensagens" id="mensagens">
-                <div class="mensagem-sistema">
-                    Conexão estabelecida! Você já pode conversar.
-                    Lembre-se de manter o respeito.
-                </div>
-            </div>
+            <div class="mensagens" id="mensagens"></div>
 
-            <div id="aviso-risco" class="aviso-risco" hidden>
-                Você não precisa enfrentar um momento difícil sozinho.
-                Procure um adulto de confiança. O CVV oferece apoio
-                gratuito pelo telefone 188 e pelo site cvv.org.br.
-            </div>
+            <div id="aviso-risco" class="aviso-risco" hidden></div>
 
             <form id="form-mensagem" class="form-mensagem">
                 <input
@@ -81,11 +140,71 @@
                     required
                 >
 
-                <button type="submit" id="enviar">Enviar →</button>
+                <button type="submit" id="enviar">
+                    Enviar →
+                </button>
             </form>
         </div>
 
-        <div class="rodape-sala">
+        <!-- AVALIAÇÃO -->
+        <div id="avaliacao" class="avaliacao-container" hidden>
+
+            <div style="font-size: 42px; margin-bottom: 10px;">
+                ♥
+            </div>
+
+            <h2>Sua opinião importa!</h2>
+
+            <p>
+                Como foi sua experiência no Rede Acolhe?
+            </p>
+
+            <div class="opcoes-avaliacao">
+
+                <button type="button"
+                    class="opcao-avaliacao"
+                    data-nota="Muito boa">
+                    😍 Muito boa
+                </button>
+
+                <button type="button"
+                    class="opcao-avaliacao"
+                    data-nota="Boa">
+                    🙂 Boa
+                </button>
+
+                <button type="button"
+                    class="opcao-avaliacao"
+                    data-nota="Regular">
+                    😐 Regular
+                </button>
+
+                <button type="button"
+                    class="opcao-avaliacao"
+                    data-nota="Não foi boa">
+                    🙁 Não foi boa
+                </button>
+
+            </div>
+
+            <button
+                type="button"
+                id="enviar-avaliacao"
+                class="botao-avaliar"
+                disabled>
+                Enviar avaliação
+            </button>
+
+            <p id="mensagem-avaliacao"></p>
+
+            <p style="font-size: 13px; margin-top: 20px;">
+                Sua avaliação é anônima e ajuda a melhorar
+                o Rede Acolhe.
+            </p>
+
+        </div>
+
+        <div class="rodape-sala" id="rodape-sala">
             <p>
                 Não compartilhe informações pessoais.
                 Este projeto não substitui atendimento profissional.
@@ -107,16 +226,24 @@ const tipoUsuario = sessionStorage.getItem("rede_acolhe_tipo");
 
 const espera = document.getElementById("espera");
 const chat = document.getElementById("chat");
+const avaliacao = document.getElementById("avaliacao");
+const rodapeSala = document.getElementById("rodape-sala");
+
 const mensagens = document.getElementById("mensagens");
 const formulario = document.getElementById("form-mensagem");
 const campo = document.getElementById("campo-mensagem");
 const erroChat = document.getElementById("erro-chat");
 const avisoRisco = document.getElementById("aviso-risco");
+const botaoEnviar = document.getElementById("enviar");
 
 let conectado = false;
 let encerrado = false;
 let ultimaQuantidade = -1;
 let carregandoMensagens = false;
+let verificandoStatus = false;
+let conversaAtual = null;
+let notaSelecionada = null;
+let enviandoAvaliacao = false;
 
 if (!usuarioId || !tipoUsuario) {
     window.location.href = "/";
@@ -125,9 +252,15 @@ if (!usuarioId || !tipoUsuario) {
 function cabecalhos() {
     return {
         "Content-Type": "application/json",
-        "X-Usuario-ID": usuarioId,
-        "X-Tipo": tipoUsuario
+        "X-Usuario-ID": usuarioId
     };
+}
+
+function mostrarAlerta(texto) {
+    if (!texto) return;
+
+    avisoRisco.textContent = texto;
+    avisoRisco.hidden = false;
 }
 
 function adicionarMensagem(remetente, texto, data) {
@@ -144,6 +277,7 @@ function adicionarMensagem(remetente, texto, data) {
             : "mensagem-item mensagem-outra";
 
         const autor = document.createElement("strong");
+
         autor.textContent = remetente === "estudante"
             ? "Estudante"
             : "Ouvinte";
@@ -163,8 +297,35 @@ function adicionarMensagem(remetente, texto, data) {
     mensagens.scrollTop = mensagens.scrollHeight;
 }
 
+function mostrarAvaliacao() {
+    if (encerrado) return;
+
+    encerrado = true;
+    conectado = false;
+
+    chat.hidden = true;
+    espera.hidden = true;
+    avaliacao.hidden = false;
+    rodapeSala.hidden = true;
+
+    erroChat.textContent = "";
+
+    document.getElementById("mensagem-avaliacao").textContent =
+        "";
+
+    document.getElementById("enviar-avaliacao").disabled = true;
+
+    notaSelecionada = null;
+
+    document.querySelectorAll(".opcao-avaliacao").forEach(botao => {
+        botao.classList.remove("selecionada");
+    });
+}
+
 async function verificarStatus() {
-    if (encerrado || !usuarioId) return;
+    if (encerrado || !usuarioId || verificandoStatus) return;
+
+    verificandoStatus = true;
 
     try {
         const resposta = await fetch("/api/status", {
@@ -174,27 +335,47 @@ async function verificarStatus() {
         const dados = await resposta.json();
 
         if (!resposta.ok) {
-            throw new Error(dados.erro || "Não foi possível verificar a conexão.");
+            throw new Error(
+                dados.erro || "Sessão encerrada."
+            );
+        }
+
+        // A outra pessoa encerrou a conversa
+        if (dados.encerrada) {
+            mostrarAvaliacao();
+            return;
         }
 
         if (dados.conectado) {
-            if (!conectado) {
+
+            if (!conectado || conversaAtual !== dados.conversa_id) {
                 conectado = true;
+                conversaAtual = dados.conversa_id;
+
                 espera.hidden = true;
                 chat.hidden = false;
 
                 mensagens.innerHTML = "";
+
                 adicionarMensagem(
                     "sistema",
                     "Conexão estabelecida! Você já pode conversar. Lembre-se de manter o respeito."
                 );
 
-                ultimaQuantidade = 0;
+                ultimaQuantidade = -1;
+            }
+
+            if (dados.aviso_risco) {
+                mostrarAlerta(dados.aviso_risco);
             }
 
             await carregarMensagens();
+
         } else if (conectado) {
+
             conectado = false;
+            conversaAtual = null;
+
             chat.hidden = true;
             espera.hidden = false;
 
@@ -202,11 +383,20 @@ async function verificarStatus() {
                 "A conexão foi encerrada.";
 
             document.getElementById("texto-espera").textContent =
-                "A outra pessoa encerrou a conversa.";
+                "A conversa foi encerrada. Aguarde a tela de avaliação.";
+
         }
 
     } catch (error) {
         erroChat.textContent = error.message;
+
+        if (error.message.includes("Sessão") ||
+            error.message.includes("Identificação")) {
+            limparSessao();
+        }
+
+    } finally {
+        verificandoStatus = false;
     }
 }
 
@@ -225,6 +415,7 @@ async function carregarMensagens() {
         if (!resposta.ok) return;
 
         if (dados.mensagens.length !== ultimaQuantidade) {
+
             mensagens.innerHTML = "";
 
             adicionarMensagem(
@@ -257,8 +448,7 @@ formulario.addEventListener("submit", async (evento) => {
 
     if (!mensagem || !conectado || encerrado) return;
 
-    const botao = document.getElementById("enviar");
-    botao.disabled = true;
+    botaoEnviar.disabled = true;
     erroChat.textContent = "";
 
     try {
@@ -271,45 +461,152 @@ formulario.addEventListener("submit", async (evento) => {
         const dados = await resposta.json();
 
         if (!resposta.ok) {
-            throw new Error(dados.erro || "Não foi possível enviar a mensagem.");
+            throw new Error(
+                dados.erro || "Não foi possível enviar a mensagem."
+            );
         }
 
         if (dados.risco) {
-            avisoRisco.hidden = false;
+            mostrarAlerta(dados.aviso);
         }
 
         campo.value = "";
+
         await carregarMensagens();
 
     } catch (error) {
         erroChat.textContent = error.message;
     } finally {
-        botao.disabled = false;
+        botaoEnviar.disabled = false;
         campo.focus();
     }
 });
 
-document.getElementById("encerrar").addEventListener("click", async () => {
-    if (!confirm("Deseja realmente encerrar sua participação?")) return;
+// Selecionar avaliação
+document.querySelectorAll(".opcao-avaliacao").forEach(botao => {
 
-    encerrado = true;
+    botao.addEventListener("click", () => {
 
-    try {
-        await fetch("/api/encerrar", {
-            method: "POST",
-            headers: cabecalhos()
+        if (enviandoAvaliacao) return;
+
+        notaSelecionada = botao.dataset.nota;
+
+        document.querySelectorAll(".opcao-avaliacao").forEach(item => {
+            item.classList.remove("selecionada");
         });
-    } finally {
-        sessionStorage.removeItem("rede_acolhe_id");
-        sessionStorage.removeItem("rede_acolhe_tipo");
-        window.location.href = "/";
-    }
+
+        botao.classList.add("selecionada");
+
+        document.getElementById("enviar-avaliacao").disabled = false;
+
+        document.getElementById("mensagem-avaliacao").textContent = "";
+    });
+
 });
 
+// Enviar avaliação
+document.getElementById("enviar-avaliacao").addEventListener(
+    "click",
+    async () => {
+
+        if (!notaSelecionada || enviandoAvaliacao) return;
+
+        enviandoAvaliacao = true;
+
+        const botao = document.getElementById("enviar-avaliacao");
+        const mensagem = document.getElementById("mensagem-avaliacao");
+
+        botao.disabled = true;
+        botao.textContent = "Enviando...";
+
+        try {
+            const resposta = await fetch("/api/avaliar", {
+                method: "POST",
+                headers: cabecalhos(),
+                body: JSON.stringify({
+                    nota: notaSelecionada
+                })
+            });
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                throw new Error(
+                    dados.erro || "Não foi possível enviar sua avaliação."
+                );
+            }
+
+            mensagem.textContent =
+                "Obrigado por contribuir com o Rede Acolhe!";
+
+            mensagem.style.color = "green";
+
+            setTimeout(() => {
+                limparSessao();
+            }, 1200);
+
+        } catch (error) {
+
+            mensagem.textContent = error.message;
+            mensagem.style.color = "#b52b38";
+
+            botao.disabled = false;
+            botao.textContent = "Enviar avaliação";
+
+            enviandoAvaliacao = false;
+        }
+    }
+);
+
+function limparSessao() {
+    sessionStorage.removeItem("rede_acolhe_id");
+    sessionStorage.removeItem("rede_acolhe_tipo");
+
+    window.location.href = "/";
+}
+
+// Encerrar participação
+document.getElementById("encerrar").addEventListener(
+    "click",
+    async () => {
+
+        if (!confirm("Deseja realmente encerrar sua participação?")) {
+            return;
+        }
+
+        if (!conectado) {
+            limparSessao();
+            return;
+        }
+
+        try {
+            const resposta = await fetch("/api/encerrar", {
+                method: "POST",
+                headers: cabecalhos()
+            });
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                throw new Error(
+                    dados.erro || "Não foi possível encerrar."
+                );
+            }
+
+            mostrarAvaliacao();
+
+        } catch (error) {
+            erroChat.textContent = error.message;
+        }
+    }
+);
+
+// Verificações periódicas
 verificarStatus();
 
 setInterval(verificarStatus, 2000);
 setInterval(carregarMensagens, 2000);
+
 </script>
 
 </body>
